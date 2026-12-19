@@ -203,4 +203,59 @@ class FloatingYukineService : Service() {
     }
 
     private fun showNextMood() {
-        handler.removeCallb
+                handler.removeCallbacks(hideBubbleRunnable)
+        val mood = moods[moodIndex % moods.size]
+        moodIndex++
+        avatarView.setImageResource(mood.drawableRes)
+        bubbleView.text = mood.line
+        bubbleView.visibility = View.VISIBLE
+        handler.postDelayed(hideBubbleRunnable, 4000)
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "雪音悬浮助手",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openPending = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopPending = PendingIntent.getService(
+            this, 1,
+            Intent(this, FloatingYukineService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("雪音正在屏幕右下角陪着你")
+            .setContentText("点击打开设置，或从这里关闭悬浮窗")
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setContentIntent(openPending)
+            .addAction(Notification.Action.Builder(null, "关闭雪音", stopPending).build())
+            .build()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isRunning = false
+        handler.removeCallbacks(hideBubbleRunnable)
+        if (::container.isInitialized) {
+            windowManager.removeView(container)
+        }
+    }
+}
+
